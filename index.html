@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sky Peek — Lightweight Coordinate Preview & MAST Launcher</title>
+  <meta name="description" content="Zero-backend sky coordinate previewer using CORS-friendly hips2fits and Legacy Survey cutouts, with direct MAST portal links and AI-ready API snippets.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080B12;
+      --surface: #101622;
+      --surface-2: #141C2B;
+      --border: #1F2A3E;
+      --ink: #E6ECF5;
+      --muted: #8A99B3;
+      --cyan: #4CC9F0;
+      --cyan-dim: rgba(76, 201, 240, 0.14);
+      --amber: #F4A261;
+      --amber-dim: rgba(244, 162, 97, 0.14);
+      --ok: #5EEAD4;
+      --err: #F87171;
+      --radius: 10px;
+      --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image: radial-gradient(circle at 80% 10%, rgba(76, 201, 240, 0.06), transparent 42%),
+                        radial-gradient(circle at 10% 90%, rgba(244, 162, 97, 0.04), transparent 36%);
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .app {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--cyan);
+      display: grid;
+      place-items: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .brand-mark::before, .brand-mark::after {
+      content: "";
+      position: absolute;
+      background: var(--cyan);
+    }
+
+    .brand-mark::before { width: 12px; height: 1px; }
+    .brand-mark::after { height: 12px; width: 1px; }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .search-bar {
+      display: flex;
+      flex: 1 1 360px;
+      max-width: 560px;
+      gap: 8px;
+    }
+
+    .search-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      min-width: 0;
+    }
+
+    .btn {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 13px;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--surface-2); border-color: #31425E; }
+
+    .btn-primary {
+      background: var(--cyan);
+      color: #06101B;
+      border-color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { background: #74D7F5; border-color: #74D7F5; }
+
+    .btn-amber {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: rgba(244, 162, 97, 0.45);
+    }
+
+    .btn-amber:hover { background: rgba(244, 162, 97, 0.24); }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+
+    /* Main Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .rail {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+    }
+
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-note {
+      margin: 0 0 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .coord-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    label.field input, label.field select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      width: 100%;
+    }
+
+    .range-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .range-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .range-head span.val {
+      font-family: var(--font-mono);
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+
+    .preset:hover { border-color: var(--cyan); color: var(--cyan); }
+    .preset.active { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
+
+    .link-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .status-line {
+      font-size: 0.78rem;
+      color: var(--muted);
+      min-height: 1.2em;
+      margin-top: 6px;
+    }
+
+    .status-line.ok { color: var(--ok); }
+    .status-line.err { color: var(--err); }
+
+    /* Viewport */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .viewport-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .viewport-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .target-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .target-coords {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .viewport-frame {
+      position: relative;
+      background: #04060A;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      max-height: 540px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .viewport-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      transition: opacity 0.2s ease;
+    }
+
+    .viewport-frame.loading img { opacity: 0.35; }
+
+    .crosshair {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+
+    .crosshair span {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(76, 201, 240, 0.55);
+      border-radius: 50%;
+    }
+
+    .crosshair.hidden { display: none; }
+
+    .loader-badge {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(8, 11, 18, 0.85);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+    }
+
+    .viewport-actions {
+      padding: 11px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Survey Strip */
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 10px;
+    }
+
+    .thumb {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+      transition: border-color 0.15s ease;
+    }
+
+    .thumb:hover { border-color: #365075; }
+    .thumb.active { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+
+    .thumb img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      background: #04060A;
+    }
+
+    .thumb-meta {
+      padding: 7px 9px;
+    }
+
+    .thumb-name {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .thumb-sub {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Tabs (AI / Reddit / URLs) */
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active {
+      background: var(--cyan-dim);
+      border-color: rgba(76, 201, 240, 0.35);
+      color: var(--cyan);
+      font-weight: 500;
+    }
+
+    pre.code-box {
+      margin: 0;
+      background: #05080F;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #D1DDF0;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 280px;
+    }
+
+    .hidden { display: none !important; }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 920px) {
+      .workspace { grid-template-columns: 1fr; }
+      .viewport-frame { aspect-ratio: 1 / 1; max-height: 460px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>Sky Peek</h1>
+          <p>Instant coordinate previews and MAST handoff for humans and AI tools</p>
+        </div>
+      </div>
+      <form class="search-bar" id="searchForm" autocomplete="off">
+        <input id="queryInput" type="text" placeholder="NGC 2903, M51, or 143.0421, 21.5008 or 09h32m10s +21d30m03s" aria-label="Target name or coordinates">
+        <button class="btn btn-primary" type="submit">Preview</button>
+      </form>
+    </header>
+
+    <main class="workspace">
+      <aside class="rail">
+        <section class="panel">
+          <h2 class="panel-title">Coordinates & framing</h2>
+          <div class="coord-row">
+            <label class="field">RA (deg)
+              <input id="raInput" type="number" step="0.0001" min="0" max="360">
+            </label>
+            <label class="field">Dec (deg)
+              <input id="decInput" type="number" step="0.0001" min="-90" max="90">
+            </label>
+          </div>
+          <div class="range-wrap">
+            <div class="range-head">
+              <span>Field of view</span>
+              <span class="val" id="fovLabel">0.15° (9.0′)</span>
+            </div>
+            <input id="fovInput" type="range" min="0.02" max="1.2" step="0.01" value="0.15">
+          </div>
+          <div class="coord-row">
+            <label class="field">Size (px)
+              <select id="sizeInput">
+                <option value="512">512 × 512</option>
+                <option value="800" selected>800 × 800</option>
+                <option value="1200">1200 × 1200</option>
+              </select>
+            </label>
+            <label class="field">Crosshair
+              <select id="crosshairInput">
+                <option value="on" selected>Show center</option>
+                <option value="off">Hidden</option>
+              </select>
+            </label>
+          </div>
+          <div class="status-line" id="statusLine">Ready. Uses CORS-open hips2fits & Legacy Survey DR10.</div>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">Curated targets</h2>
+          <p class="panel-note">Instant local lookup—no resolver wait.</p>
+          <div class="preset-grid" id="presetGrid"></div>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">Open in full archives</h2>
+          <p class="panel-note">Because STScI MAST blocks direct browser CORS calls, these open the exact pointing directly.</p>
+          <div class="link-grid">
+            <a class="btn btn-amber btn-sm" id="linkMast" target="_blank" rel="noopener">MAST Portal</a>
+            <a class="btn btn-sm" id="linkLegacy" target="_blank" rel="noopener">Legacy Survey</a>
+            <a class="btn btn-sm" id="linkEsaSky" target="_blank" rel="noopener">ESASky</a>
+            <a class="btn btn-sm" id="linkSimbad" target="_blank" rel="noopener">SIMBAD</a>
+          </div>
+        </section>
+      </aside>
+
+      <section class="stage-col">
+        <div class="viewport-card">
+          <div class="viewport-head">
+            <div>
+              <h2 class="target-title" id="targetTitle">NGC 2903</h2>
+              <div class="target-coords" id="targetCoords">RA 143.0421° · Dec +21.5008° · 09h 32m 10.1s +21° 30′ 03″</div>
+            </div>
+            <div class="action-group">
+              <button class="btn btn-sm" id="zoomInBtn" type="button">Zoom in</button>
+              <button class="btn btn-sm" id="zoomOutBtn" type="button">Zoom out</button>
+            </div>
+          </div>
+
+          <div class="viewport-frame" id="viewportFrame">
+            <img id="mainImg" alt="Astronomical sky cutout">
+            <div class="crosshair" id="crosshair"><span></span></div>
+            <div class="loader-badge" id="surveyBadge">DSS2 Color · hips2fits</div>
+          </div>
+
+          <div class="viewport-actions">
+            <div class="action-group">
+              <button class="btn btn-sm" id="copyLinkBtn" type="button">Copy share link</button>
+              <button class="btn btn-sm" id="copyImgUrlBtn" type="button">Copy image URL</button>
+              <a class="btn btn-sm" id="openRawImg" target="_blank" rel="noopener">Open full JPG</a>
+            </div>
+            <span class="target-coords" id="pixelScaleLabel">0.68″/px</span>
+          </div>
+        </div>
+
+        <div class="strip" id="surveyStrip" aria-label="Multi-survey preview strip"></div>
+
+        <section class="panel">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" type="button" data-tab="json">AI JSON payload</button>
+            <button class="tab-btn" type="button" data-tab="mast">MAST Python / curl</button>
+            <button class="tab-btn" type="button" data-tab="reddit">r/astronomy Markdown</button>
+          </div>
+          <pre class="code-box" id="codeOutput"></pre>
+          <div style="margin-top: 10px; display: flex; justify-content: flex-end; gap: 8px;">
+            <button class="btn btn-sm btn-primary" id="copyCodeBtn" type="button">Copy snippet</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span>Data served live by CDS <a href="https://alasky.cds.unistra.fr/hips-image-services/hips2fits" target="_blank" rel="noopener">hips2fits</a> &amp; <a href="https://www.legacysurvey.org/viewer/" target="_blank" rel="noopener">DESI Legacy Survey</a>.</span>
+      <span>Part of <a href="https://mjsechrest2.github.io/iris-jwst-gallery/" target="_blank" rel="noopener">OURANOS · IRIS</a>. Single-file static HTML, zero tracking.</span>
+    </footer>
+  </div>
+
+  <script>
+    const TARGETS = [
+      { name: "NGC 2903", ra: 143.0421, dec: 21.5008, fov: 0.22, note: "Barred spiral galaxy, Leo" },
+      { name: "M51 (Whirlpool)", ra: 202.4696, dec: 47.1953, fov: 0.24, note: "Interacting grand-design spiral" },
+      { name: "Tycho SNR (SN 1572)", ra: 6.3313, dec: 64.1369, fov: 0.24, note: "Type Ia remnant, Cassiopeia" },
+      { name: "Carina Nebula", ra: 161.2650, dec: -59.8678, fov: 0.85, note: "Massive star-forming complex" },
+      { name: "Cygnus Loop", ra: 312.7500, dec: 30.6667, fov: 0.90, note: "Shock filaments, Cygnus" },
+      { name: "G292.0+1.8", ra: 171.1500, dec: -59.2667, fov: 0.25, note: "Oxygen-rich SNR, Centaurus" },
+      { name: "Abell 3128", ra: 52.5813, dec: -52.5486, fov: 0.35, note: "Supercluster field, Horologium" },
+      { name: "M16 (Pillars)", ra: 274.7000, dec: -13.8070, fov: 0.22, note: "Eagle Nebula core" },
+      { name: "M1 (Crab Nebula)", ra: 83.6331, dec: 22.0145, fov: 0.16, note: "Pulsar wind nebula, Taurus" },
+      { name: "M31 Core", ra: 10.6847, dec: 41.2687, fov: 0.45, note: "Andromeda central bulge" },
+      { name: "SMACS 0723", ra: 110.8250, dec: -73.4547, fov: 0.08, note: "JWST deep lensing cluster" },
+      { name: "Tarantula (30 Dor)", ra: 84.6767, dec: -69.1008, fov: 0.35, note: "LMC starburst region" }
+    ];
+
+    const SURVEYS = [
+      {
+        id: "dss2",
+        name: "DSS2 Color",
+        sub: "Optical all-sky",
+        kind: "hips",
+        hips: "CDS/P/DSS2/color",
+        credit: "DSS2 / CDS hips2fits"
+      },
+      {
+        id: "panstarrs",
+        name: "Pan-STARRS DR1",
+        sub: "Deep optical (Dec > -30°)",
+        kind: "hips",
+        hips: "CDS/P/PanSTARRS/DR1/color-z-zg-g",
+        credit: "Pan-STARRS DR1 / CDS hips2fits"
+      },
+      {
+        id: "2mass",
+        name: "2MASS Color",
+        sub: "Near-IR JHKs",
+        kind: "hips",
+        hips: "CDS/P/2MASS/color",
+        credit: "2MASS / CDS hips2fits"
+      },
+      {
+        id: "allwise",
+        name: "AllWISE Color",
+        sub: "Mid-IR dust glow",
+        kind: "hips",
+        hips: "CDS/P/allWISE/color",
+        credit: "AllWISE / CDS hips2fits"
+      },
+      {
+        id: "galex",
+        name: "GALEX GR6/7",
+        sub: "Ultraviolet",
+        kind: "hips",
+        hips: "CDS/P/GALEXGR6_7/color",
+        credit: "GALEX / CDS hips2fits"
+      },
+      {
+        id: "legacy",
+        name: "Legacy DR10",
+        sub: "Deep ground grz",
+        kind: "legacy",
+        layer: "ls-dr10",
+        credit: "DESI Legacy Survey DR10"
+      }
+    ];
+
+    const state = {
+      name: "NGC 2903",
+      ra: 143.0421,
+      dec: 21.5008,
+      fov: 0.22,
+      size: 800,
+      survey: "dss2",
+      tab: "json"
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function toHMS(deg) {
+      let h = ((deg % 360) + 360) % 360 / 15;
+      const hh = Math.floor(h);
+      const m = (h - hh) * 60;
+      const mm = Math.floor(m);
+      const ss = ((m - mm) * 60).toFixed(1).padStart(4, "0");
+      return `${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${ss}s`;
+    }
+
+    function toDMS(deg) {
+      const sign = deg < 0 ? "−" : "+";
+      const a = Math.abs(deg);
+      const dd = Math.floor(a);
+      const m = (a - dd) * 60;
+      const mm = Math.floor(m);
+      const ss = Math.round((m - mm) * 60);
+      return `${sign}${String(dd).padStart(2, "0")}° ${String(mm).padStart(2, "0")}′ ${String(ss).padStart(2, "0")}″`;
+    }
+
+    function buildCutoutUrl(survey, ra, dec, fov, size) {
+      if (survey.kind === "legacy") {
+        const pixscale = clamp((fov * 3600) / size, 0.262, 12.0).toFixed(4);
+        return `https://www.legacysurvey.org/viewer/cutout.jpg?ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}&size=${size}&layer=${survey.layer}&pixscale=${pixscale}`;
+      }
+      return `https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=${encodeURIComponent(survey.hips)}&width=${size}&height=${size}&fov=${fov.toFixed(4)}&ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}&projection=TAN&format=jpg`;
+    }
+
+    function parseQuery(raw) {
+      const q = raw.trim();
+      if (!q) return null;
+
+      // Match curated target name (case-insensitive substring)
+      const norm = q.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const preset = TARGETS.find(t => {
+        const tn = t.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+        return tn === norm || tn.includes(norm) || (norm.length >= 3 && tn.startsWith(norm));
+      });
+      if (preset) return { ...preset };
+
+      // Match decimal pair: "143.0421, 21.5008" or "143.0421 21.5008"
+      const decMatch = q.match(/^([+-]?\d+(?:\.\d+)?)[,\s]+([+-]?\d+(?:\.\d+)?)$/);
+      if (decMatch) {
+        const ra = parseFloat(decMatch[1]);
+        const dec = parseFloat(decMatch[2]);
+        if (ra >= 0 && ra <= 360 && dec >= -90 && dec <= 90) {
+          return { name: `Custom (${ra.toFixed(3)}, ${dec.toFixed(3)})`, ra, dec };
+        }
+      }
+
+      // Match sexagesimal: "09h32m10.1s +21d30m03s" or "09:32:10.1 +21:30:03"
+      const sexMatch = q.match(/^(\d{1,2})[h:\s]+(\d{1,2})[m:\s]+(\d{1,2}(?:\.\d+)?)s?[,\s]+([+-])(\d{1,2})[d:\s]+(\d{1,2})[m:\s]+(\d{1,2}(?:\.\d+)?)s?$/i);
+      if (sexMatch) {
+        const ra = (parseFloat(sexMatch[1]) + parseFloat(sexMatch[2]) / 60 + parseFloat(sexMatch[3]) / 3600) * 15;
+        const sign = sexMatch[4] === "-" ? -1 : 1;
+        const dec = sign * (parseFloat(sexMatch[5]) + parseFloat(sexMatch[6]) / 60 + parseFloat(sexMatch[7]) / 3600);
+        if (ra >= 0 && ra <= 360 && dec >= -90 && dec <= 90) {
+          return { name: `Custom (${toHMS(ra)})`, ra, dec };
+        }
+      }
+
+      return { unresolved: q };
+    }
+
+    async function resolveViaSesame(name) {
+      const url = `https://cds.unistra.fr/cgi-bin/nph-sesame/-oI/S?${encodeURIComponent(name)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const j = text.match(/%J\s+([0-9.]+)\s+([+-]?[0-9.]+)/);
+      if (!j) throw new Error("No coordinates found");
+      return { name, ra: parseFloat(j[1]), dec: parseFloat(j[2]) };
+    }
+
+    function setStatus(msg, cls = "") {
+      const el = $("statusLine");
+      el.textContent = msg;
+      el.className = "status-line" + (cls ? ` ${cls}` : "");
+    }
+
+    function syncUrl() {
+      const params = new URLSearchParams({
+        ra: state.ra.toFixed(4),
+        dec: state.dec.toFixed(4),
+        fov: state.fov.toFixed(3),
+        survey: state.survey,
+        size: String(state.size),
+        name: state.name
+      });
+      history.replaceState(null, "", `?${params.toString()}`);
+    }
+
+    function buildSnippets() {
+      const surveyObj = SURVEYS.find(s => s.id === state.survey) || SURVEYS[0];
+      const mainUrl = buildCutoutUrl(surveyObj, state.ra, state.dec, state.fov, state.size);
+      const radius = Math.min(0.25, Math.max(0.03, state.fov * 0.5)).toFixed(4);
+      const shareUrl = window.location.href;
+
+      if (state.tab === "json") {
+        const urls = {};
+        SURVEYS.forEach(s => { urls[s.id] = buildCutoutUrl(s, state.ra, state.dec, state.fov, state.size); });
+        return JSON.stringify({
+          target: state.name,
+          ra_deg: Number(state.ra.toFixed(5)),
+          dec_deg: Number(state.dec.toFixed(5)),
+          hms_dms: `${toHMS(state.ra)} ${toDMS(state.dec)}`,
+          fov_deg: Number(state.fov.toFixed(4)),
+          size_px: state.size,
+          active_survey: surveyObj.id,
+          preview_url: mainUrl,
+          all_surveys: urls,
+          mast_portal_url: $("linkMast").href
+        }, null, 2);
+      }
+
+      if (state.tab === "mast") {
+        return `# Query STScI MAST directly (note: form-encoded 'request' payload!)
+python3 - << 'EOF'
+import json, requests
+
+payload = {
+    "service": "Mast.Caom.Cone",
+    "params": {"ra": ${state.ra.toFixed(5)}, "dec": ${state.dec.toFixed(5)}, "radius": ${radius}},
+    "format": "json",
+    "pagesize": 20,
+    "page": 1
+}
+r = requests.post(
+    "https://mast.stsci.edu/api/v0/invoke",
+    data={"request": json.dumps(payload)},
+    timeout=30
+)
+r.raise_for_status()
+rows = r.json().get("data", [])
+for row in rows:
+    if row.get("obs_collection") in {"JWST", "HST", "ROMAN"}:
+        print(row.get("obs_collection"), row.get("instrument_name"), row.get("filters"), row.get("t_exptime"), row.get("jpegURL"))
+EOF`;
+      }
+
+      // reddit
+      return `**Target:** ${state.name}
+- **Coords (J2000):** RA ${toHMS(state.ra)} · Dec ${toDMS(state.dec)} (\`${state.ra.toFixed(4)}°, ${state.dec.toFixed(4)}°\`)
+- **Field of View:** ${(state.fov * 60).toFixed(1)}′ (${state.fov.toFixed(3)}°)
+- **Survey Preview:** ${surveyObj.name} (${surveyObj.credit})
+- **Interactive Preview:** [Open in Sky Peek](${shareUrl})
+- **Archive Lookup:** [STScI MAST Portal](${$("linkMast").href}) · [Legacy Survey Viewer](${$("linkLegacy").href})`;
+    }
+
+    function render() {
+      state.ra = ((state.ra % 360) + 360) % 360;
+      state.dec = clamp(state.dec, -90, 90);
+      state.fov = clamp(state.fov, 0.02, 1.2);
+
+      $("raInput").value = state.ra.toFixed(4);
+      $("decInput").value = state.dec.toFixed(4);
+      $("fovInput").value = state.fov.toFixed(2);
+      $("fovLabel").textContent = `${state.fov.toFixed(2)}° (${(state.fov * 60).toFixed(1)}′)`;
+      $("sizeInput").value = String(state.size);
+      $("targetTitle").textContent = state.name;
+      $("targetCoords").textContent = `RA ${state.ra.toFixed(4)}° · Dec ${state.dec >= 0 ? "+" : ""}${state.dec.toFixed(4)}° · ${toHMS(state.ra)} ${toDMS(state.dec)}`;
+      $("pixelScaleLabel").textContent = `${((state.fov * 3600) / state.size).toFixed(2)}″/px`;
+
+      const surveyObj = SURVEYS.find(s => s.id === state.survey) || SURVEYS[0];
+      const imgUrl = buildCutoutUrl(surveyObj, state.ra, state.dec, state.fov, state.size);
+
+      $("surveyBadge").textContent = `${surveyObj.name} · ${surveyObj.kind === "legacy" ? "Legacy DR10" : "hips2fits"}`;
+      $("openRawImg").href = imgUrl;
+
+      const frame = $("viewportFrame");
+      const img = $("mainImg");
+      frame.classList.add("loading");
+      img.onload = () => frame.classList.remove("loading");
+      img.onerror = () => {
+        frame.classList.remove("loading");
+        setStatus(`${surveyObj.name} has no coverage at this position. Try DSS2 or 2MASS.`, "err");
+      };
+      img.src = imgUrl;
+
+      // Deep links
+      const rArcmin = (state.fov * 30).toFixed(2);
+      $("linkMast").href = `https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html?searchQuery=${encodeURIComponent(JSON.stringify({ service: "CAOMBYPOSITION", inputText: `${state.ra.toFixed(4)} ${state.dec.toFixed(4)} r=${rArcmin}m` }))}`;
+      $("linkLegacy").href = `https://www.legacysurvey.org/viewer?ra=${state.ra.toFixed(5)}&dec=${state.dec.toFixed(5)}&layer=ls-dr10&zoom=12`;
+      $("linkEsaSky").href = `https://sky.esa.int/esasky/?target=${state.ra.toFixed(5)}%20${state.dec.toFixed(5)}&hips=DSS2+color&fov=${(state.fov * 1.4).toFixed(3)}&cooframe=J2000`;
+      $("linkSimbad").href = `https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${state.ra.toFixed(5)}+${state.dec >= 0 ? "%2B" : ""}${state.dec.toFixed(5)}&Radius=5&Radius.unit=arcmin`;
+
+      // Highlight presets
+      document.querySelectorAll(".preset").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.name === state.name);
+      });
+
+      // Render survey strip
+      const strip = $("surveyStrip");
+      strip.innerHTML = "";
+      SURVEYS.forEach(s => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "thumb" + (s.id === state.survey ? " active" : "");
+        const thumbUrl = buildCutoutUrl(s, state.ra, state.dec, state.fov, 256);
+        btn.innerHTML = `<img src="${thumbUrl}" alt="${s.name} preview" loading="lazy"><div class="thumb-meta"><span class="thumb-name">${s.name}</span><span class="thumb-sub">${s.sub}</span></div>`;
+        btn.addEventListener("click", () => {
+          state.survey = s.id;
+          render();
+        });
+        strip.appendChild(btn);
+      });
+
+      syncUrl();
+      $("codeOutput").textContent = buildSnippets();
+    }
+
+    function init() {
+      // Presets
+      const grid = $("presetGrid");
+      TARGETS.forEach(t => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset";
+        btn.dataset.name = t.name;
+        btn.textContent = t.name;
+        btn.title = t.note;
+        btn.addEventListener("click", () => {
+          state.name = t.name;
+          state.ra = t.ra;
+          state.dec = t.dec;
+          state.fov = t.fov;
+          setStatus(`Loaded ${t.name} (${t.note}).`, "ok");
+          render();
+        });
+        grid.appendChild(btn);
+      });
+
+      // Load URL params if present
+      const p = new URLSearchParams(window.location.search);
+      if (p.has("ra") && p.has("dec")) {
+        const ra = parseFloat(p.get("ra"));
+        const dec = parseFloat(p.get("dec"));
+        if (!Number.isNaN(ra) && !Number.isNaN(dec)) {
+          state.ra = ra;
+          state.dec = dec;
+          state.name = p.get("name") || `Custom (${ra.toFixed(3)}, ${dec.toFixed(3)})`;
+        }
+      }
+      if (p.has("fov")) {
+        const f = parseFloat(p.get("fov"));
+        if (!Number.isNaN(f)) state.fov = f;
+      }
+      if (p.has("size") && ["512", "800", "1200"].includes(p.get("size"))) {
+        state.size = Number(p.get("size"));
+      }
+      if (p.has("survey") && SURVEYS.some(s => s.id === p.get("survey"))) {
+        state.survey = p.get("survey");
+      }
+
+      // Events
+      $("searchForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const raw = $("queryInput").value;
+        const parsed = parseQuery(raw);
+        if (!parsed) return;
+        if (parsed.unresolved) {
+          setStatus(`Looking up "${parsed.unresolved}" via CDS Sesame...`);
+          try {
+            const found = await resolveViaSesame(parsed.unresolved);
+            state.name = found.name;
+            state.ra = found.ra;
+            state.dec = found.dec;
+            setStatus(`Resolved ${found.name} via CDS Sesame.`, "ok");
+            render();
+          } catch (err) {
+            setStatus(`Could not resolve "${parsed.unresolved}" (resolver blocked or unknown). Try RA, Dec coordinates.`, "err");
+          }
+          return;
+        }
+        state.name = parsed.name;
+        state.ra = parsed.ra;
+        state.dec = parsed.dec;
+        if (parsed.fov) state.fov = parsed.fov;
+        setStatus(`Previewing ${state.name}.`, "ok");
+        render();
+      });
+
+      $("raInput").addEventListener("change", () => {
+        state.ra = parseFloat($("raInput").value) || 0;
+        state.name = `Custom (${state.ra.toFixed(3)}, ${state.dec.toFixed(3)})`;
+        render();
+      });
+      $("decInput").addEventListener("change", () => {
+        state.dec = parseFloat($("decInput").value) || 0;
+        state.name = `Custom (${state.ra.toFixed(3)}, ${state.dec.toFixed(3)})`;
+        render();
+      });
+      $("fovInput").addEventListener("input", () => {
+        state.fov = parseFloat($("fovInput").value);
+        $("fovLabel").textContent = `${state.fov.toFixed(2)}° (${(state.fov * 60).toFixed(1)}′)`;
+      });
+      $("fovInput").addEventListener("change", render);
+      $("sizeInput").addEventListener("change", () => {
+        state.size = Number($("sizeInput").value);
+        render();
+      });
+      $("crosshairInput").addEventListener("change", () => {
+        $("crosshair").classList.toggle("hidden", $("crosshairInput").value === "off");
+      });
+      $("zoomInBtn").addEventListener("click", () => {
+        state.fov = clamp(state.fov * 0.65, 0.02, 1.2);
+        render();
+      });
+      $("zoomOutBtn").addEventListener("click", () => {
+        state.fov = clamp(state.fov * 1.5, 0.02, 1.2);
+        render();
+      });
+
+      async function copyText(text, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          setStatus(`Copied ${label} to clipboard.`, "ok");
+        } catch {
+          setStatus(`Copy failed—select and copy manually.`, "err");
+        }
+      }
+
+      $("copyLinkBtn").addEventListener("click", () => copyText(window.location.href, "share link"));
+      $("copyImgUrlBtn").addEventListener("click", () => copyText($("openRawImg").href, "image URL"));
+      $("copyCodeBtn").addEventListener("click", () => copyText($("codeOutput").textContent, "snippet"));
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.tab = btn.dataset.tab;
+          $("codeOutput").textContent = buildSnippets();
+        });
+      });
+
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
