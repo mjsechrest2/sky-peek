@@ -219,7 +219,14 @@
     .target-chip.active .target-con{color:var(--gold);opacity:.88}
 
     /* Shelf Panels */
-    .shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+
+    /* Framing Dropdown Popover */
+    .framing-dd{position:relative;display:inline-flex}
+    .framing-dd-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:80;width:310px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius);padding:14px;box-shadow:0 22px 60px rgba(0,0,0,0.78);display:none;flex-direction:column;gap:11px}
+    .framing-dd.open .framing-dd-panel{display:flex}
+    .framing-dd-panel h4{margin:0;font-family:var(--font-serif);font-size:17px;font-weight:500;color:var(--gold-bright);padding-bottom:6px;border-bottom:1px solid var(--border)}
+    .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+
     .panel{background:var(--matte);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px}
     .panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border)}
     .panel h3{margin:0;font-family:var(--font-serif);font-size:19px;font-weight:500}
@@ -406,6 +413,31 @@
             </div>
             <button class="btn btn-sm" id="crosshairBtn" title="Toggle reticle (C)">Reticle</button>
             <button class="btn btn-sm" id="fsBtn" title="Fullscreen (F)">Full</button>
+            <span class="tool-divider" aria-hidden="true"></span>
+            <div class="framing-dd" id="framingDd">
+              <button type="button" class="btn btn-sm" id="framingToggleBtn" aria-expanded="false" aria-controls="framingPanel">Framing ▾</button>
+              <div class="framing-dd-panel" id="framingPanel" role="region" aria-label="Framing and coordinates">
+                <h4>Framing &amp; Coordinates</h4>
+                <div class="form-grid">
+          <div class="field"><label for="raField">RA (deg)</label><input id="raField" type="number" step="0.0001" min="0" max="360"/></div>
+          <div class="field"><label for="decField">Dec (deg)</label><input id="decField" type="number" step="0.0001" min="-90" max="90"/></div>
+          <div class="field"><label for="fovField">FOV (deg)</label><input id="fovField" type="number" step="0.01" min="0.01" max="15"/></div>
+          <div class="field"><label for="sizeField">Output Size (px)</label><select id="sizeField"><option value="600">600 px</option><option value="800" selected>800 px</option><option value="1000">1000 px</option><option value="1200">1200 px</option></select></div>
+          <div class="field"><label for="primarySelect">Primary Survey</label><select id="primarySelect"></select></div>
+          <div class="field"><label for="compareSelect">Compare Survey</label><select id="compareSelect"></select></div>
+        </div>
+        <div class="fov-presets" id="fovPresets" role="group" aria-label="Quick FOV presets">
+          <button type="button" class="fov-preset-btn" data-fov="0.033">2′</button>
+          <button type="button" class="fov-preset-btn" data-fov="0.1">6′</button>
+          <button type="button" class="fov-preset-btn" data-fov="0.25">15′</button>
+          <button type="button" class="fov-preset-btn" data-fov="0.5">30′</button>
+          <button type="button" class="fov-preset-btn" data-fov="1">1°</button>
+          <button type="button" class="fov-preset-btn" data-fov="2">2°</button>
+        </div>
+                <button class="btn btn-gold" id="applyBtn" type="button">Apply Framing</button>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-gold" id="downloadBtn" type="button" title="Download current plate as JPG">↓ Download JPG</button>
           </div>
         </div>
 
@@ -463,30 +495,9 @@
     </div>
 
     <section class="shelf" aria-label="Framing, downloads, and saved plates">
-      <div class="panel">
-        <div class="panel-head"><h3>Framing &amp; Coordinates</h3></div>
-        <div class="form-grid">
-          <div class="field"><label for="raField">RA (deg)</label><input id="raField" type="number" step="0.0001" min="0" max="360"/></div>
-          <div class="field"><label for="decField">Dec (deg)</label><input id="decField" type="number" step="0.0001" min="-90" max="90"/></div>
-          <div class="field"><label for="fovField">FOV (deg)</label><input id="fovField" type="number" step="0.01" min="0.01" max="15"/></div>
-          <div class="field"><label for="sizeField">Output Size (px)</label><select id="sizeField"><option value="600">600 px</option><option value="800" selected>800 px</option><option value="1000">1000 px</option><option value="1200">1200 px</option></select></div>
-          <div class="field"><label for="primarySelect">Primary Survey</label><select id="primarySelect"></select></div>
-          <div class="field"><label for="compareSelect">Compare Survey</label><select id="compareSelect"></select></div>
-        </div>
-        <div class="fov-presets" id="fovPresets" role="group" aria-label="Quick FOV presets">
-          <button type="button" class="fov-preset-btn" data-fov="0.033">2′</button>
-          <button type="button" class="fov-preset-btn" data-fov="0.1">6′</button>
-          <button type="button" class="fov-preset-btn" data-fov="0.25">15′</button>
-          <button type="button" class="fov-preset-btn" data-fov="0.5">30′</button>
-          <button type="button" class="fov-preset-btn" data-fov="1">1°</button>
-          <button type="button" class="fov-preset-btn" data-fov="2">2°</button>
-        </div>
-        <button class="btn btn-gold" id="applyBtn" type="button">Apply Framing</button>
-      </div>
-      <div class="panel">
+<div class="panel">
         <div class="panel-head"><h3>Downloads &amp; Archives</h3></div>
         <div class="action-stack">
-          <button class="btn btn-gold" id="downloadBtn" type="button">Download JPG</button>
           <button class="btn" id="downloadCardBtn" type="button" title="Download annotated plate PNG with title, coords & scale bar">Plate Card PNG</button>
           <a class="btn" id="fitsBtn" href="#" target="_blank" rel="noopener">Get FITS ↗</a>
           <button class="btn" id="copyUrlBtn" type="button">Copy Share URL</button>
@@ -1201,6 +1212,20 @@
       $("searchForm").addEventListener("submit", (e) => { e.preventDefault(); resolveAndLoad($("coordInput").value); });
       $("randomBtn").addEventListener("click", randomTarget);
       $("helpBtn").addEventListener("click", () => $("helpModal").classList.add("open"));
+      const framingDd = $("framingDd"), framingToggle = $("framingToggleBtn");
+      framingToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = framingDd.classList.toggle("open");
+        framingToggle.setAttribute("aria-expanded", String(isOpen));
+      });
+      document.addEventListener("click", (e) => {
+        if (!framingDd.contains(e.target)) {
+          framingDd.classList.remove("open");
+          framingToggle.setAttribute("aria-expanded", "false");
+        }
+      });
+      $("applyBtn").addEventListener("click", () => { framingDd.classList.remove("open"); framingToggle.setAttribute("aria-expanded", "false"); });
+
       $("closeHelpBtn").addEventListener("click", () => $("helpModal").classList.remove("open"));
       $("helpModal").addEventListener("click", (e) => { if (e.target === $("helpModal")) $("helpModal").classList.remove("open"); });
       $("prevBtn").addEventListener("click", () => stepTarget(-1));
@@ -1321,7 +1346,7 @@
       }, { passive:false });
       window.addEventListener("resize", updateScaleBar);
       window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") { $("helpModal").classList.remove("open"); return; }
+        if (e.key === "Escape") { $("helpModal").classList.remove("open"); framingDd.classList.remove("open"); framingToggle.setAttribute("aria-expanded", "false"); return; }
         if (["input","textarea","select"].includes((e.target.tagName||"").toLowerCase()) || e.metaKey || e.ctrlKey || e.altKey) return;
         const k = e.key.toLowerCase();
         if (k >= "1" && k <= "8" && SURVEYS[+k-1]) { pushHistory(); state.survey = SURVEYS[+k-1].id; render(false); }
